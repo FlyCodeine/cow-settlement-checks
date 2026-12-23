@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cow
+          POSTGRES_PASSWORD: cow
+          POSTGRES_DB: cow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cow -d cow"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://cow:cow@localhost:5432/cow
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Unit and database tests
+        run: pytest
+      - name: Load the committed raw snapshot (no RPC needed in CI)
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f src/cow_checks/schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f data/raw_snapshot_26691000_26691999.sql
+      - name: dbt models and data tests
+        run: dbt build --project-dir dbt --profiles-dir dbt

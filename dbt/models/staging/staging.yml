@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: stg_scanned_blocks
+    columns:
+      - name: block_number
+        data_tests: [unique, not_null]
+
+  - name: stg_settlements
+    columns:
+      - name: settlement_event_id
+        data_tests: [unique, not_null]
+      - name: tx_hash
+        data_tests: [not_null]
+      - name: block_time
+        data_tests: [not_null]
+      - name: solver
+        data_tests: [not_null]
+      - name: block_number
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_scanned_blocks')
+                field: block_number
+
+  - name: stg_trades
+    columns:
+      - name: trade_id
+        data_tests: [unique, not_null]
+      - name: owner
+        data_tests: [not_null]
+      - name: sell_amount
+        data_tests: [not_null]
+      - name: buy_amount
+        data_tests: [not_null]
+      - name: fee_amount
+        data_tests: [not_null]
+      - name: order_uid
+        data_tests: [not_null]
+      - name: block_number
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_scanned_blocks')
+                field: block_number
+      - name: tx_hash
+        description: Every trade must belong to a transaction that also emitted a Settlement event.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_settlements')
+                field: tx_hash
+      - name: sell_token
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tokens')
+                field: address
+      - name: buy_token
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tokens')
+                field: address
+
+  - name: stg_tokens
+    columns:
+      - name: address
+        data_tests: [unique, not_null]
+      - name: decimals
+        description: NULL when the token contract did not answer decimals().
+        data_tests:
+          # A missing value is a known limitation (warn); it is also an anomaly rule.
+          - not_null:
+              config:
+                severity: warn

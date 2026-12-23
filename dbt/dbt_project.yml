@@ -1,0 +1,22 @@
+name: cow_checks
+version: "0.1.0"
+profile: cow_checks
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  cow_checks:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+# Thresholds of the anomaly rules. They are judgement calls, not protocol constants.
+vars:
+  large_batch_trades: 5      # a settlement with at least this many trades
+  price_outlier_pct: 0.05    # distance from the pair median price (0.05 = 5%)
+  price_min_pair_trades: 5   # pairs with fewer trades have no meaningful median
+
+flags:
+  send_anonymous_usage_stats: false

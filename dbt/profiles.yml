@@ -1,0 +1,13 @@
+# Defaults match docker-compose.yml, so `dbt build` works without extra setup.
+cow_checks:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | int }}"
+      user: "{{ env_var('PGUSER', 'cow') }}"
+      password: "{{ env_var('PGPASSWORD', 'cow') }}"
+      dbname: "{{ env_var('PGDATABASE', 'cow') }}"
+      schema: analytics
+      threads: 4

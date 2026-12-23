@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: fct_trades
+    columns:
+      - name: trade_id
+        data_tests: [unique, not_null]
+
+  - name: fct_settlements
+    columns:
+      - name: tx_hash
+        data_tests: [unique, not_null]
+      - name: n_settlement_events
+        description: Expected to be 1. More than one means the grain assumption needs a look.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1]
+              config:
+                severity: warn
+
+  - name: fct_settlement_flags
+    columns:
+      - name: tx_hash
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_settlements')
+                field: tx_hash
+      - name: rule
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [no_trades, large_batch, unknown_decimals, price_outlier]
