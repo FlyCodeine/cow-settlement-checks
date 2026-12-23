@@ -27,6 +27,32 @@ def test_ingesting_the_same_range_twice_creates_no_duplicates(conn, fake_w3, con
     assert count(conn, "scanned_blocks") == 6
 
 
+def test_scanned_at_is_set_once_and_kept_on_a_repeated_run(conn):
+    db.insert_chunk(conn, 100, 109, trades=[], settlements=[])
+    first = conn.execute("SELECT block_number, scanned_at FROM raw.scanned_blocks").fetchall()
+    assert all(scanned_at is not None for _, scanned_at in first)
+    # One chunk is one transaction, so its blocks share one timestamp.
+    assert len({scanned_at for _, scanned_at in first}) == 1
+
+    db.insert_chunk(conn, 100, 109, trades=[], settlements=[])
+    second = conn.execute("SELECT block_number, scanned_at FROM raw.scanned_blocks").fetchall()
+    assert sorted(second) == sorted(first)
+
+
+def test_create_schema_adds_scanned_at_to_a_table_from_before_the_column(conn):
+    conn.execute("DROP TABLE raw.scanned_blocks")
+    conn.execute("CREATE TABLE raw.scanned_blocks (block_number BIGINT PRIMARY KEY)")
+    conn.execute("INSERT INTO raw.scanned_blocks (block_number) VALUES (1), (2)")
+    conn.commit()
+
+    db.create_schema(conn)
+    db.create_schema(conn)  # running it again must be harmless
+
+    rows = conn.execute("SELECT block_number, scanned_at FROM raw.scanned_blocks").fetchall()
+    assert [number for number, _ in rows] == [1, 2]
+    assert all(scanned_at is not None for _, scanned_at in rows)
+
+
 def test_blocks_without_events_are_still_recorded_as_scanned(conn):
     db.insert_chunk(conn, 100, 109, trades=[], settlements=[])
     assert count(conn, "scanned_blocks") == 10

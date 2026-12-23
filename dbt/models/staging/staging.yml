@@ -5,6 +5,9 @@ models:
     columns:
       - name: block_number
         data_tests: [unique, not_null]
+      - name: scanned_at
+        description: When the block was first scanned. A repeated run does not change it.
+        data_tests: [not_null]
 
   - name: stg_settlements
     columns:

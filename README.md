@@ -29,7 +29,7 @@ flowchart LR
 | Layer | Objects | Content |
 |---|---|---|
 | raw | `raw.trades`, `raw.settlements` | one row per `Trade` / `Settlement` event, amounts as `NUMERIC(78,0)` |
-| raw | `raw.scanned_blocks` | every block that was read, with or without events |
+| raw | `raw.scanned_blocks` | every block that was read, with or without events, and when (`scanned_at`) |
 | raw | `raw.tokens` | symbol and decimals of each traded token |
 | staging | `stg_*` | renamed columns and keys, no logic |
 | marts | `fct_trades` | one row per trade, amounts in token units, price per pair |
@@ -71,6 +71,9 @@ psql postgresql://cow:cow@localhost:5432/cow -f data/raw_snapshot_26691000_26691
 
 Do not mix the two in the same database: two separate block ranges leave a gap
 and the missing-blocks test fails, as it should.
+
+The snapshot does not carry `scanned_at`, so for snapshot rows that column holds
+the time of the load, not of the original scan.
 
 Build the models and run the checks:
 
@@ -128,7 +131,7 @@ public endpoint in about 70 seconds, almost all of it spent on token metadata.
 | Tokens | 184, all with symbol and decimals |
 | Token pairs | 246, of which 27 have 5 or more trades |
 
-- `dbt build`: 7 models and 39 data tests, all passing. `pytest`: 22 tests, all passing.
+- `dbt build`: 7 models and 40 data tests, all passing. `pytest`: 24 tests, all passing.
 - Running the ingestion a second time on the same range left every row count unchanged.
 - 916 of 963 settlements contain exactly one trade. The largest has 10.
 - `fee_amount` is 0 in all 1,020 trades. Fees are not visible in this event field
@@ -156,6 +159,9 @@ during a fast price move. It shows the main weakness of the `price_outlier` rule
   a finalized chain, so inserts can be repeated safely without tracking state.
 - **`scanned_blocks` as a table.** Most blocks have no settlement, so the absence
   of rows proves nothing. Recording what was scanned makes gaps testable.
+  `scanned_at` is set by PostgreSQL (`DEFAULT now()`) the first time a block is
+  scanned and a repeated run leaves it alone, so it tells when each range first
+  arrived. An existing database gets the column the next time the ingestion runs.
 - **Amounts as `NUMERIC(78,0)`.** uint256 does not fit in a bigint and floats lose
   digits. Division by `10^decimals` happens once, in `fct_trades`.
 - **Finalized blocks only.** The pipeline never updates or deletes, so it must not

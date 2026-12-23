@@ -6,9 +6,18 @@ CREATE SCHEMA IF NOT EXISTS raw;
 
 -- Every block the ingestion has fully scanned, with or without events.
 -- This is what lets us tell "no settlements in this block" from "block never read".
+-- scanned_at is filled by the database: now() is the start time of the
+-- transaction, so all the blocks of one chunk share the same value.
 CREATE TABLE IF NOT EXISTS raw.scanned_blocks (
-    block_number BIGINT PRIMARY KEY
+    block_number BIGINT PRIMARY KEY,
+    scanned_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Databases created before scanned_at existed: CREATE TABLE IF NOT EXISTS does
+-- not touch an existing table, so the column is added here. Rows that were
+-- already there get the time of this upgrade, not of their original scan.
+ALTER TABLE raw.scanned_blocks
+    ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS raw.settlements (
     tx_hash      TEXT        NOT NULL,
